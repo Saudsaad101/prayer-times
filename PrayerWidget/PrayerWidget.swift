@@ -50,7 +50,7 @@ struct PrayerWidgetView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("الصلاة القادمة")
                 .font(.caption).foregroundStyle(.secondary)
-            Text("\(entry.nextName) \(timeText(entry.nextTime))")
+            Text("\(entry.nextName)\(Calendar.current.isDateInTomorrow(entry.nextTime) ? " غداً" : "") \(timeText(entry.nextTime))")
                 .font(.title3).bold()
             Text(entry.nextTime, style: .relative)
                 .font(.subheadline)
@@ -67,7 +67,7 @@ struct PrayerWidgetView: View {
         }
         .environment(\.layoutDirection, .rightToLeft)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("الصلاة القادمة \(entry.nextName) الساعة \(timeText(entry.nextTime))")
+        .accessibilityLabel("الصلاة القادمة \(entry.nextName)\(Calendar.current.isDateInTomorrow(entry.nextTime) ? " غداً" : "") الساعة \(timeText(entry.nextTime))")
     }
 
     func timeText(_ date: Date) -> String {

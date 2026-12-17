@@ -35,8 +35,27 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
     func request() {
-        manager.requestWhenInUseAuthorization()
-        manager.requestLocation()
+        denied = false
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.requestLocation()
+        case .denied, .restricted:
+            denied = true
+        default:
+            // نطلب الإذن أولاً، ونطلب الموقع بعد منحه في locationManagerDidChangeAuthorization
+            manager.requestWhenInUseAuthorization()
+        }
+    }
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            denied = false
+            manager.requestLocation()
+        case .denied, .restricted:
+            denied = true
+        default:
+            break
+        }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         coordinate = locations.first?.coordinate
@@ -77,7 +96,7 @@ struct ContentView: View {
                         .accessibilityAddTraits(.isHeader)
                     if let next {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("الصلاة القادمة: \(next.name) \(timeText(next.date))")
+                            Text("الصلاة القادمة: \(next.name)\(Calendar.current.isDateInTomorrow(next.date) ? " غداً" : "") \(timeText(next.date))")
                                 .font(.title3).bold()
                             Text("المتبقي: \(remainingText(to: next.date))")
                         }
@@ -124,7 +143,7 @@ struct ContentView: View {
                         }
                     }
                     if location.denied && useGPS {
-                        Text("تعذر تحديد الموقع، سيُستخدم اختيار المدينة.")
+                        Text("تعذر تحديد الموقع. تأكد من منح التطبيق إذن الموقع من الإعدادات، أو اختر مدينتك يدوياً.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -282,7 +301,14 @@ struct ContentView: View {
                 var lines: [String] = []
                 for p in todayTimes {
                     if let remote = timings[map[p.id] ?? ""] {
-                        lines.append("\(p.name): حسابنا \(timeText(p.date))، والخدمة \(remote)")
+                        let parts = remote.split(separator: ":").compactMap { Int($0) }
+                        var status = ""
+                        if parts.count == 2 {
+                            let comps = Calendar.current.dateComponents([.hour, .minute], from: p.date)
+                            let diff = (comps.hour! * 60 + comps.minute!) - (parts[0] * 60 + parts[1])
+                            status = diff == 0 ? "، مطابق" : "، فرق \(abs(diff)) دقيقة"
+                        }
+                        lines.append("\(p.name): حسابنا \(timeText(p.date))، والخدمة \(remote)\(status)")
                     }
                 }
                 verifyResult = lines.joined(separator: "\n")
